@@ -53,10 +53,10 @@ g = torch.Generator().manual_seed(2147483647) # for reproducibility
 C = torch.randn((vocab_size, n_embd),               generator=g)
 # Layer 1
 W1 = torch.randn((n_embd * block_size, n_hidden),   generator=g) * (5/3)/((n_embd * block_size) **0.5)
-b1 = torch.randn(n_hidden,                          generator=g) * 0.1 
+b1 = torch.randn(n_hidden,                          generator=g) * 0.1
 # Layer 2
 W2 = torch.randn((n_hidden, vocab_size),            generator=g) * 0.1
-b2 = torch.randn(vocab_size,                        generator=g) * 0.1 
+b2 = torch.randn(vocab_size,                        generator=g) * 0.1
 # BatchNorm parameters
 bngain = torch.randn((1, n_hidden)) * 0.1 + 1.0
 bnbias = torch.randn((1, n_hidden)) * 0.1
@@ -113,11 +113,24 @@ dlogprobs[range(n), Yb] = -1.0/n
 dprobs = (1.0/probs)*dlogprobs
 dcounts_sum_inv = (counts * dprobs).sum(dim=1, keepdim=True)
 dcounts_sum = -counts_sum**-2 * dcounts_sum_inv
-dcounts = counts_sum_inv * dprobs + torch.ones_like(counts) * dcounts_sum 
+dcounts = counts_sum_inv * dprobs + torch.ones_like(counts) * dcounts_sum
 dnorm_logits = norm_logits.exp() * dcounts
 dlogits_maxes = - dnorm_logits.sum(dim=1, keepdim=True)
 dlogits = dnorm_logits.clone()
 dlogits+=  F.one_hot(logits.max(1).indices, num_classes=logits.shape[1]) * dlogits_maxes
+# W2.shape = [64, 27]
+# dlogits.shape = [32, 27]
+# h.shape = [32, 64]
+# b2.shape = [27,1]
+dh = dlogits @ W2.T
+dW2 = h.T @ dlogits
+db2 = dlogits.sum(dim=0)
+dhpreact = (1.0 - torch.tanh(hpreact)**2) * dh
+
+hpreact = bngain * bnraw + bnbias
+dbngain =   # shape [1,64]
+dbnraw =    # shape [32, 64]
+dbnbias =   # shape [1,64]
 
 # comparison
 cmp('logprobs', dlogprobs, logprobs)
@@ -128,7 +141,10 @@ cmp('counts_sum', dcounts_sum, counts_sum)
 cmp('norm_logits', dnorm_logits, norm_logits)
 cmp('logits_maxes', dlogits_maxes, logit_maxes)
 cmp('logits', dlogits, logits)
-
+cmp('h', dh, h)
+cmp('W2', dW2, W2)
+cmp('b2', db2, b2)
+cmp('hpreact', dhpreact, hpreact)
 
 
 
