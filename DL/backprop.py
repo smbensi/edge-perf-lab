@@ -108,14 +108,16 @@ for t in [logprobs, probs, counts, counts_sum, counts_sum_inv,
     t.retain_grad()
 loss.backward()
 
-# dlogprobs
 dlogprobs = torch.zeros_like(logprobs)
 dlogprobs[range(n), Yb] = -1.0/n
-# dprobs
 dprobs = (1.0/probs)*dlogprobs
 dcounts_sum_inv = (counts * dprobs).sum(dim=1, keepdim=True)
 dcounts_sum = -counts_sum**-2 * dcounts_sum_inv
-dcounts = counts_sum_inv * dprobs + dcounts_sum 
+dcounts = counts_sum_inv * dprobs + torch.ones_like(counts) * dcounts_sum 
+dnorm_logits = norm_logits.exp() * dcounts
+dlogits_maxes = - dnorm_logits.sum(dim=1, keepdim=True)
+dlogits = dnorm_logits.clone()
+dlogits+=  F.one_hot(logits.max(1).indices, num_classes=logits.shape[1]) * dlogits_maxes
 
 # comparison
 cmp('logprobs', dlogprobs, logprobs)
@@ -123,6 +125,9 @@ cmp('probs', dprobs, probs)
 cmp('counts_sum_inv', dcounts_sum_inv, counts_sum_inv)
 cmp('counts', dcounts, counts)
 cmp('counts_sum', dcounts_sum, counts_sum)
+cmp('norm_logits', dnorm_logits, norm_logits)
+cmp('logits_maxes', dlogits_maxes, logit_maxes)
+cmp('logits', dlogits, logits)
 
 
 
