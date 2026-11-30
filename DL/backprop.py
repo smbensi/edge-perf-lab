@@ -4,7 +4,7 @@ import torch.nn.functional as F
 import matplotlib.pyplot as plt
 
 
-words = open('names.txt', 'r').read().splitlines()
+words = open('DL/names.txt', 'r').read().splitlines()
 chars = sorted(list(set(''.join(words))))
 stoi = {s:i+1 for i,s in enumerate(chars)}
 stoi['.'] = 0
@@ -108,6 +108,20 @@ for t in [logprobs, probs, counts, counts_sum, counts_sum_inv,
     t.retain_grad()
 loss.backward()
 
+# dlogprobs
+dlogprobs = torch.zeros_like(logprobs)
+dlogprobs[range(n), Yb] = -1.0/n
+# dprobs
+dprobs = (1.0/probs)*dlogprobs
+
+
+# comparison
+cmp('logprobs', dlogprobs, logprobs)
+cmp('probs', dprobs, probs)
+
+
+
+
 
 def relu(x):
     for i in range(len(x)):
@@ -116,4 +130,4 @@ def relu(x):
     return x
 
 
-if __name__=="__main__":
+# if __name__=="__main__":
