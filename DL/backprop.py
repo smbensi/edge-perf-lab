@@ -126,11 +126,26 @@ dh = dlogits @ W2.T
 dW2 = h.T @ dlogits
 db2 = dlogits.sum(dim=0)
 dhpreact = (1.0 - torch.tanh(hpreact)**2) * dh
+dbngain =  (bnraw * dhpreact).sum(dim=0,keepdim=True) # shape [1,64]
+dbnraw =   (bngain * dhpreact) # shape [32, 64]
+dbnbias =  dhpreact.sum(0, keepdim=True) # shape [1,64]
+dbndiff = bnvar_inv * dbnraw
+dbnvar_inv = (bndiff * dbnraw).sum(0,keepdim=True)
+dbnvar = -0.5*(bnvar+1e-5)**-1.5 * dbnvar_inv
+dbndiff2 = 1.0/(n-1)*torch.ones_like(bndiff2)*dbnvar
+dbndiff +=  2 * bndiff * dbndiff2
+dhprebn = dbndiff.clone()
+dbnmeani = - dbndiff.sum(dim=0, keepdim=True)
+dhprebn +=   1/n * torch.ones_like(hprebn) * dbnmeani
 
-hpreact = bngain * bnraw + bnbias
-dbngain =   # shape [1,64]
-dbnraw =    # shape [32, 64]
-dbnbias =   # shape [1,64]
+# emb = C[Xb] # embed the characters into vectors
+# embcat = emb.view(emb.shape[0], -1) # concatenate the vectors
+# # Linear layer 1
+# hprebn = embcat @ W1 + b1 # hidden layer pre-activation
+db1 = dhprebn.sum(dim=0) # shape
+dW1 =   embcat.T @ dhprebn # shape
+dembcat = dhprebn @ W1.T # shape
+demb = dembcat.view(emb.shape) # shape
 
 # comparison
 cmp('logprobs', dlogprobs, logprobs)
@@ -145,6 +160,19 @@ cmp('h', dh, h)
 cmp('W2', dW2, W2)
 cmp('b2', db2, b2)
 cmp('hpreact', dhpreact, hpreact)
+cmp('bngain', dbngain, bngain)
+cmp('bnraw', dbnraw, bnraw)
+cmp('bnbias', dbnbias, bnbias)
+cmp('bndiff', dbndiff, bndiff)
+cmp('bnvar_inv', dbnvar_inv, bnvar_inv)
+cmp('bnvar', dbnvar, bnvar)
+cmp('bndiff2', dbndiff2, bndiff2)
+cmp('hprebn', dhprebn, hprebn)
+cmp('bnmeani', dbnmeani, bnmeani)
+cmp('embcat', dembcat, embcat)
+cmp('W1', dW1, W1)
+cmp('b1', db1, b1)
+cmp('emb', demb, emb)
 
 
 
